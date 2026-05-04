@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+
+# NuGet
+*.nupkg
+*.snupkg
+project.lock.json
+
+# Visual Studio
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+
+# JetBrains Rider
+# (workspace.xml etc. are already handled by .idea/**/.gitignore)
+.idea/
+
+# Windows
+Thumbs.db
+Desktop.ini
