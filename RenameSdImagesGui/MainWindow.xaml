@@ -19,6 +19,8 @@
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
 
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
         <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#0078D4"/>
             <Setter Property="Foreground" Value="White"/>
@@ -94,6 +96,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0"
                        Text="{Binding StatusText}"
@@ -101,6 +104,11 @@
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="1"
+                    Content="Cancel"
+                    Command="{Binding CancelCommand}"
+                    Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                    Margin="0,0,8,0"/>
+            <Button Grid.Column="2"
                     Content="Start Renaming"
                     Command="{Binding StartCommand}"
                     Style="{StaticResource AccentButton}"

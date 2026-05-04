@@ -6,12 +6,14 @@ namespace RenameSdImagesGui.Services;
 
 public class SettingsService
 {
-    private const int MaxHistory = 15;
+    public const int MaxHistory = 15;
 
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "RenameSdImagesGui",
         "settings.json");
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public AppSettings Load()
     {
@@ -32,15 +34,14 @@ public class SettingsService
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath,
-                JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
         }
         catch { }
     }
 
     public void PushFolder(AppSettings settings, string folder)
     {
-        settings.FolderHistory.Remove(folder);
+        settings.FolderHistory.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
         settings.FolderHistory.Insert(0, folder);
         if (settings.FolderHistory.Count > MaxHistory)
             settings.FolderHistory.RemoveRange(MaxHistory, settings.FolderHistory.Count - MaxHistory);

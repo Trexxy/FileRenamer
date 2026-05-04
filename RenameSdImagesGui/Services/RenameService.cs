@@ -16,9 +16,9 @@ public class RenameService
         string directoryPath,
         SortOrder sortOrder,
         bool dupeCheck,
-        IProgress<string>? progress = null)
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
     {
-        var random = new Random();
         var files = Directory.EnumerateFiles(directoryPath)
             .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                         f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
@@ -26,8 +26,8 @@ public class RenameService
 
         files = sortOrder switch
         {
-            SortOrder.Random => files.OrderBy(_ => random.Next()).ToArray(),
-            SortOrder.CreationDate => files.OrderBy(f => new FileInfo(f).CreationTime).ToArray(),
+            SortOrder.Random => files.OrderBy(_ => Random.Shared.Next()).ToArray(),
+            SortOrder.CreationDate => files.OrderBy(f => File.GetCreationTime(f)).ToArray(),
             _ => files
         };
 
@@ -39,7 +39,8 @@ public class RenameService
 
         foreach (var filePath in files)
         {
-            count++;
+            cancellationToken.ThrowIfCancellationRequested();
+
             var fileName = Path.GetFileName(filePath);
             var directory = Path.GetDirectoryName(filePath)!;
 
@@ -60,10 +61,8 @@ public class RenameService
                 string fileHash;
                 try
                 {
-                    using var sha256 = SHA256.Create();
                     using var stream = File.OpenRead(filePath);
-                    var hashBytes = sha256.ComputeHash(stream);
-                    fileHash = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
+                    fileHash = Convert.ToHexString(SHA256.HashData(stream));
                 }
                 catch (Exception ex)
                 {
@@ -81,15 +80,17 @@ public class RenameService
                 else
                 {
                     hashToFile[fileHash] = filePath;
+                    count++;
                     newPrefix = count.ToString("D5");
                 }
             }
             else
             {
+                count++;
                 newPrefix = count.ToString("D5");
             }
 
-            var randomChars = GenerateRandomAlphanumeric(random, 2);
+            var randomChars = GenerateRandomAlphanumeric(2);
             var newFileName = $"{newPrefix}-{randomChars}{numericalString}{extension}";
             var newFilePath = Path.Combine(directory, newFileName);
 
@@ -109,12 +110,12 @@ public class RenameService
         return new RenameResult(filesRenamed, filesSkipped);
     }
 
-    private static string GenerateRandomAlphanumeric(Random random, int length)
+    private static string GenerateRandomAlphanumeric(int length)
     {
         const string chars = "abcdefghijklmnopqrstuvwxyz0123456789";
         var result = new char[length];
         for (var i = 0; i < length; i++)
-            result[i] = chars[random.Next(chars.Length)];
+            result[i] = chars[Random.Shared.Next(chars.Length)];
         return new string(result);
     }
 }

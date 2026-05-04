@@ -14,6 +14,7 @@ public partial class MainViewModel : ObservableObject
     private readonly SettingsService _settingsService = new();
     private readonly AppSettings _appSettings;
     private bool _isInitializing = true;
+    private CancellationTokenSource? _cts;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -21,6 +22,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     private bool _isRunning;
 
     [ObservableProperty]
@@ -104,15 +106,23 @@ public partial class MainViewModel : ObservableObject
         LogEntries.Clear();
         StatusText = "Running…";
 
+        using var cts = new CancellationTokenSource();
+        _cts = cts;
+
         var progress = new Progress<string>(msg => LogEntries.Add(msg));
 
         try
         {
             var result = await Task.Run(() =>
-                _renameService.RenameFiles(FolderPath, SelectedSortOrder, DupeCheck, progress));
+                _renameService.RenameFiles(FolderPath, SelectedSortOrder, DupeCheck, progress, cts.Token));
 
             StatusText = $"Done — {result.FilesRenamed} renamed, {result.FilesSkipped} skipped.";
             LogEntries.Add($"──────  {result.FilesRenamed} renamed, {result.FilesSkipped} skipped  ──────");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Cancelled.";
+            LogEntries.Add("──────  Cancelled  ──────");
         }
         catch (Exception ex)
         {
@@ -121,6 +131,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
+            _cts = null;
             IsRunning = false;
         }
     }
@@ -129,12 +140,15 @@ public partial class MainViewModel : ObservableObject
                                Directory.Exists(FolderPath) &&
                                !IsRunning;
 
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void Cancel() => _cts?.Cancel();
+
+    private bool CanCancel() => IsRunning;
+
     private void PushFolderToHistory(string folder)
     {
         _settingsService.PushFolder(_appSettings, folder);
 
-        // Keep the observable collection in sync without disrupting the current selection.
-        // Move the item to the front if it already exists, otherwise insert it.
         var existing = FolderHistory.FirstOrDefault(
             f => f.Equals(folder, StringComparison.OrdinalIgnoreCase));
 
@@ -143,7 +157,7 @@ public partial class MainViewModel : ObservableObject
         else
             FolderHistory.Insert(0, folder);
 
-        while (FolderHistory.Count > 15)
+        while (FolderHistory.Count > SettingsService.MaxHistory)
             FolderHistory.RemoveAt(FolderHistory.Count - 1);
     }
 }
